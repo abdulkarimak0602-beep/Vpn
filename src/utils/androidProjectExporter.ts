@@ -90,6 +90,7 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
 `;
@@ -199,7 +200,7 @@ zipStoreBase=GRADLE_USER_HOME
 zipStorePath=wrapper/dists
 `;
 
-const GITHUB_BUILD_APK_YML = `name: Build KR Connect APK
+export const GITHUB_BUILD_APK_YML = `name: Build KR Connect APK
 
 on:
   push:
@@ -218,13 +219,27 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build Debug APK
-        run: gradle assembleDebug
+      - name: Locate Android Project & Build APK
+        id: build_apk
+        run: |
+          if [ -f "android/settings.gradle.kts" ]; then
+            PROJECT_DIR="android"
+          elif [ -f "KR-Connect-Android/settings.gradle.kts" ]; then
+            PROJECT_DIR="KR-Connect-Android"
+          elif [ -f "settings.gradle.kts" ]; then
+            PROJECT_DIR="."
+          else
+            echo "Could not find settings.gradle.kts"
+            exit 1
+          fi
+          echo "apk_path=$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" >> "$GITHUB_OUTPUT"
+          cd "$PROJECT_DIR"
+          gradle assembleDebug --no-daemon
       - name: Upload KR Connect APK
         uses: actions/upload-artifact@v4
         with:
           name: KR-Connect-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: \${{ steps.build_apk.outputs.apk_path }}
 `;
 
 const THEME_KT = `package com.krconnect.vpn.ui.theme
@@ -1044,17 +1059,15 @@ const README_MD = [
 
 export async function downloadAndroidStudioProjectZip(): Promise<void> {
   const zip = new JSZip();
-  const root = zip.folder('KR-Connect-Android');
-  if (!root) return;
 
-  root.file('README.md', README_MD);
-  root.file('settings.gradle.kts', SETTINGS_GRADLE_KTS);
-  root.file('build.gradle.kts', ROOT_BUILD_GRADLE_KTS);
-  root.file('gradle.properties', GRADLE_PROPERTIES);
-  root.file('gradle/wrapper/gradle-wrapper.properties', GRADLE_WRAPPER_PROPERTIES);
-  root.file('.github/workflows/build-apk.yml', GITHUB_BUILD_APK_YML);
+  zip.file('README.md', README_MD);
+  zip.file('settings.gradle.kts', SETTINGS_GRADLE_KTS);
+  zip.file('build.gradle.kts', ROOT_BUILD_GRADLE_KTS);
+  zip.file('gradle.properties', GRADLE_PROPERTIES);
+  zip.file('gradle/wrapper/gradle-wrapper.properties', GRADLE_WRAPPER_PROPERTIES);
+  zip.file('.github/workflows/build-apk.yml', GITHUB_BUILD_APK_YML);
 
-  const app = root.folder('app');
+  const app = zip.folder('app');
   if (!app) return;
   app.file('build.gradle.kts', APP_BUILD_GRADLE_KTS);
   app.file('proguard-rules.pro', '# Keep KR Connect VPN classes\n');
