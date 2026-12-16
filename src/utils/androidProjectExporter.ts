@@ -27,7 +27,7 @@ const ROOT_BUILD_GRADLE_KTS = `plugins {
 }
 `;
 
-const GRADLE_PROPERTIES = `org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+const GRADLE_PROPERTIES = `org.gradle.jvmargs=-Xmx3072m -Dfile.encoding=UTF-8
 android.useAndroidX=true
 kotlin.code.style=official
 android.nonTransitiveRClass=true
@@ -82,14 +82,13 @@ android {
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.10.01")
     implementation(composeBom)
-    implementation("androidx.core:core-ktx:1.15.0")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.6")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material:material-icons-extended")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
@@ -107,6 +106,7 @@ const ANDROID_MANIFEST_XML = `<?xml version="1.0" encoding="utf-8"?>
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.KRConnect">
@@ -187,7 +187,7 @@ const IC_LAUNCHER_FOREGROUND_XML = `<?xml version="1.0" encoding="utf-8"?>
         android:strokeLineCap="round" />
     <path
         android:fillColor="#CCFF00"
-        android:pathData="M41.5,19.5a2.5,2.5 0,1 0,0 5a2.5,2.5 0,1 0,0 -5z" />
+        android:pathData="M39,22C39,20.6 40.1,19.5 41.5,19.5C42.9,19.5 44,20.6 44,22C44,23.4 42.9,24.5 41.5,24.5C40.1,24.5 39,23.4 39,22Z" />
 </vector>
 `;
 
@@ -211,14 +211,28 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept SDK licenses & install Android 35
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+
       - name: Locate Android Project & Build APK
         id: build_apk
         run: |
@@ -234,7 +248,8 @@ jobs:
           fi
           echo "apk_path=$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" >> "$GITHUB_OUTPUT"
           cd "$PROJECT_DIR"
-          gradle assembleDebug --no-daemon
+          gradle assembleDebug --no-daemon --stacktrace
+
       - name: Upload KR Connect APK
         uses: actions/upload-artifact@v4
         with:
@@ -565,6 +580,7 @@ const KRCONNECT_SCREEN_KT = `package com.krconnect.vpn.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -572,16 +588,21 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.krconnect.vpn.model.ServerCatalog
@@ -628,13 +649,13 @@ fun KRConnectScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        BottomNavItem("Home", Icons.Rounded.Home, activeTab == NavTab.HOME) {
+                        BottomNavItem("Home", NavTab.HOME, activeTab == NavTab.HOME) {
                             activeTab = NavTab.HOME
                         }
-                        BottomNavItem("Locations", Icons.Rounded.Language, activeTab == NavTab.LOCATIONS) {
+                        BottomNavItem("Locations", NavTab.LOCATIONS, activeTab == NavTab.LOCATIONS) {
                             activeTab = NavTab.LOCATIONS
                         }
-                        BottomNavItem("Settings", Icons.Rounded.Settings, activeTab == NavTab.SETTINGS) {
+                        BottomNavItem("Settings", NavTab.SETTINGS, activeTab == NavTab.SETTINGS) {
                             activeTab = NavTab.SETTINGS
                         }
                     }
@@ -676,10 +697,11 @@ fun KRConnectScreen(
 @Composable
 private fun BottomNavItem(
     label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    tab: NavTab,
     selected: Boolean,
     onClick: () -> Unit
 ) {
+    val iconColor = if (selected) Color(0xFF111211) else MaterialTheme.colorScheme.onSurfaceVariant
     Column(
         modifier = Modifier
             .clip(RoundedCornerShape(20.dp))
@@ -694,12 +716,11 @@ private fun BottomNavItem(
                 .background(if (selected) LimeAccent else Color.Transparent),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = if (selected) Color(0xFF111211) else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp)
-            )
+            when (tab) {
+                NavTab.HOME -> HomeVectorIcon(color = iconColor, size = 18.dp)
+                NavTab.LOCATIONS -> GlobeVectorIcon(color = iconColor, size = 18.dp)
+                NavTab.SETTINGS -> SettingsVectorIcon(color = iconColor, size = 18.dp)
+            }
         }
         Spacer(Modifier.height(2.dp))
         Text(
@@ -770,11 +791,9 @@ private fun HomeTab(
                         modifier = Modifier.size(148.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Rounded.PowerSettingsNew,
-                                contentDescription = "Toggle VPN",
-                                tint = if (isConnected) Color(0xFF111211) else MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(46.dp)
+                            PowerVectorIcon(
+                                color = if (isConnected) Color(0xFF111211) else MaterialTheme.colorScheme.onSurface,
+                                size = 44.dp
                             )
                         }
                     }
@@ -802,7 +821,7 @@ private fun HomeTab(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null)
+                    ChevronVectorIcon(color = MaterialTheme.colorScheme.onSurfaceVariant, down = false)
                 }
             }
         }
@@ -839,7 +858,7 @@ private fun HomeTab(
                             Text("DNS", fontSize = 16.sp, fontWeight = FontWeight.Medium)
                             Text(selectedDns, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null)
+                        ChevronVectorIcon(color = MaterialTheme.colorScheme.onSurfaceVariant, down = false)
                     }
                 }
             }
@@ -877,7 +896,7 @@ private fun LocationsTab(
                 value = query,
                 onValueChange = { query = it },
                 placeholder = { Text("Search countries") },
-                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                leadingIcon = { SearchVectorIcon(color = MaterialTheme.colorScheme.onSurfaceVariant) },
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -904,9 +923,9 @@ private fun LocationsTab(
                             Text(group.name, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                             Text("\${group.servers.size} servers", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Icon(
-                            imageVector = if (expandedCountry == group.code) Icons.Rounded.KeyboardArrowDown else Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                            contentDescription = null
+                        ChevronVectorIcon(
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            down = expandedCountry == group.code
                         )
                     }
                     AnimatedVisibility(visible = expandedCountry == group.code) {
@@ -1028,6 +1047,128 @@ private fun SettingsTab(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PowerVectorIcon(color: Color, size: Dp) {
+    Canvas(modifier = Modifier.size(size)) {
+        val strokeWidth = this.size.minDimension * 0.1f
+        drawArc(
+            color = color,
+            startAngle = -55f,
+            sweepAngle = 290f,
+            useCenter = false,
+            topLeft = Offset(strokeWidth, strokeWidth),
+            size = Size(this.size.width - strokeWidth * 2, this.size.height - strokeWidth * 2),
+            style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+        )
+        drawLine(
+            color = color,
+            start = Offset(this.size.width / 2f, strokeWidth * 0.5f),
+            end = Offset(this.size.width / 2f, this.size.height * 0.52f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round
+        )
+    }
+}
+
+@Composable
+private fun HomeVectorIcon(color: Color, size: Dp) {
+    Canvas(modifier = Modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val stroke = Stroke(width = w * 0.11f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val path = Path().apply {
+            moveTo(w * 0.14f, h * 0.46f)
+            lineTo(w * 0.50f, h * 0.15f)
+            lineTo(w * 0.86f, h * 0.46f)
+            lineTo(w * 0.86f, h * 0.86f)
+            lineTo(w * 0.14f, h * 0.86f)
+            close()
+        }
+        drawPath(path = path, color = color, style = stroke)
+    }
+}
+
+@Composable
+private fun GlobeVectorIcon(color: Color, size: Dp) {
+    Canvas(modifier = Modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val stroke = Stroke(width = w * 0.10f)
+        drawCircle(color = color, radius = w * 0.38f, style = stroke)
+        drawOval(
+            color = color,
+            topLeft = Offset(w * 0.32f, h * 0.12f),
+            size = Size(w * 0.36f, h * 0.76f),
+            style = stroke
+        )
+        drawLine(
+            color = color,
+            start = Offset(w * 0.12f, h * 0.5f),
+            end = Offset(w * 0.88f, h * 0.5f),
+            strokeWidth = w * 0.10f
+        )
+    }
+}
+
+@Composable
+private fun SettingsVectorIcon(color: Color, size: Dp) {
+    Canvas(modifier = Modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val stroke = Stroke(width = w * 0.11f, cap = StrokeCap.Round)
+        drawCircle(color = color, radius = w * 0.18f, style = stroke)
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(w * 0.16f, h * 0.16f),
+            size = Size(w * 0.68f, h * 0.68f),
+            cornerRadius = CornerRadius(w * 0.2f, w * 0.2f),
+            style = stroke
+        )
+    }
+}
+
+@Composable
+private fun SearchVectorIcon(color: Color) {
+    Canvas(modifier = Modifier.size(18.dp)) {
+        val w = this.size.width
+        val stroke = w * 0.12f
+        drawCircle(
+            color = color,
+            radius = w * 0.30f,
+            center = Offset(w * 0.42f, w * 0.42f),
+            style = Stroke(width = stroke)
+        )
+        drawLine(
+            color = color,
+            start = Offset(w * 0.64f, w * 0.64f),
+            end = Offset(w * 0.88f, w * 0.88f),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round
+        )
+    }
+}
+
+@Composable
+private fun ChevronVectorIcon(color: Color, down: Boolean) {
+    Canvas(modifier = Modifier.size(18.dp)) {
+        val w = this.size.width
+        val h = this.size.height
+        val stroke = Stroke(width = w * 0.12f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val path = Path().apply {
+            if (down) {
+                moveTo(w * 0.25f, h * 0.38f)
+                lineTo(w * 0.50f, h * 0.64f)
+                lineTo(w * 0.75f, h * 0.38f)
+            } else {
+                moveTo(w * 0.38f, h * 0.25f)
+                lineTo(w * 0.64f, h * 0.50f)
+                lineTo(w * 0.38f, h * 0.75f)
+            }
+        }
+        drawPath(path = path, color = color, style = stroke)
     }
 }
 `;
