@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Download, Globe, Home, Settings, WifiOff } from 'lucide-react';
 import {
+  AndroidInstallSheet,
   DnsSheet,
   IOSInstallSheet,
   PrivacySheet,
@@ -71,7 +72,7 @@ export default function App() {
   );
 
   const [activeSheet, setActiveSheet] = useState<
-    null | 'dns' | 'split' | 'privacy' | 'ios-install'
+    null | 'dns' | 'split' | 'privacy' | 'ios-install' | 'android-install'
   >(null);
   const [isOnline, setIsOnline] = useState(
     typeof navigator !== 'undefined' ? navigator.onLine : true
@@ -235,6 +236,8 @@ export default function App() {
       await install();
     } else if (isIOS) {
       setActiveSheet('ios-install');
+    } else {
+      setActiveSheet('android-install');
     }
   };
 
@@ -310,7 +313,7 @@ export default function App() {
               </span>
             </div>
 
-            {!isInstalled && (isInstallable || isIOS) && (
+            {!isInstalled && (
               <button
                 type="button"
                 onClick={handleInstallAction}
@@ -437,6 +440,17 @@ export default function App() {
 
       {activeSheet === 'ios-install' && (
         <IOSInstallSheet onClose={() => setActiveSheet(null)} />
+      )}
+
+      {activeSheet === 'android-install' && (
+        <AndroidInstallSheet
+          isInstallable={isInstallable}
+          onInstallPWA={async () => {
+            await install();
+          }}
+          onDownloadAndroidProject={downloadAndroidStudioProjectZip}
+          onClose={() => setActiveSheet(null)}
+        />
       )}
     </div>
   );

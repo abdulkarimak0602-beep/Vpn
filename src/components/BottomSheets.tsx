@@ -1,5 +1,5 @@
-import React from 'react';
-import { Check, Lock, Server, Shield, X } from 'lucide-react';
+import React, { useState } from 'react';
+import { Check, Copy, Download, Lock, Server, Shield, Smartphone, X } from 'lucide-react';
 import { DNS_OPTIONS } from '../data/servers';
 import { DnsOption, SplitTunnelApp } from '../types/vpn';
 
@@ -195,3 +195,99 @@ export const IOSInstallSheet: React.FC<{ onClose: () => void }> = ({ onClose }) 
     </ol>
   </SheetWrapper>
 );
+
+interface AndroidInstallSheetProps {
+  isInstallable: boolean;
+  onInstallPWA: () => Promise<void>;
+  onDownloadAndroidProject: () => Promise<void>;
+  onClose: () => void;
+}
+
+export const AndroidInstallSheet: React.FC<AndroidInstallSheetProps> = ({
+  isInstallable,
+  onInstallPWA,
+  onDownloadAndroidProject,
+  onClose,
+}) => {
+  const [copied, setCopied] = useState(false);
+  const appUrl =
+    typeof window !== 'undefined' ? window.location.origin : '';
+
+  const handleCopyUrl = async () => {
+    if (!appUrl) return;
+    try {
+      await navigator.clipboard.writeText(appUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard fallback not needed
+    }
+  };
+
+  return (
+    <SheetWrapper
+      title="Use KR Connect on Android"
+      subtitle="Install directly from Chrome or export the APK source"
+      onClose={onClose}
+    >
+      <div className="space-y-4 text-sm">
+        <div className="space-y-3 rounded-2xl border border-black/[0.07] p-4 dark:border-white/[0.07]">
+          <div className="flex items-center gap-2.5 font-semibold text-[#111211] dark:text-[#F4F5F3]">
+            <Smartphone className="h-4 w-4 text-[#6D8F00] dark:text-[#CCFF00]" />
+            <span>Install as Android WebAPK (Instant)</span>
+          </div>
+
+          {isInstallable ? (
+            <button
+              type="button"
+              onClick={async () => {
+                await onInstallPWA();
+                onClose();
+              }}
+              className="flex min-h-[44px] w-full items-center justify-center rounded-full bg-[#CCFF00] px-4 py-2 font-semibold text-[#111211] transition-all hover:brightness-95"
+            >
+              Install KR Connect Now
+            </button>
+          ) : (
+            <>
+              <ol className="space-y-1.5 text-xs leading-relaxed text-[#5E635C] dark:text-[#B4B9B2]">
+                <li>1. Open this link in Google Chrome on your Android phone.</li>
+                <li>2. Tap the browser menu (⋮) in the top-right corner.</li>
+                <li>3. Select Add to home screen → Install to get the KR Connect launcher icon.</li>
+              </ol>
+              {appUrl && (
+                <button
+                  type="button"
+                  onClick={handleCopyUrl}
+                  className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-full border border-black/15 px-4 py-2 text-xs font-semibold text-[#111211] transition-colors hover:bg-black/5 dark:border-white/15 dark:text-[#F4F5F3] dark:hover:bg-white/5"
+                >
+                  {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copied ? 'App Link Copied' : 'Copy App Link for Chrome'}
+                </button>
+              )}
+            </>
+          )}
+        </div>
+
+        <div className="space-y-3 rounded-2xl border border-black/[0.07] p-4 dark:border-white/[0.07]">
+          <div className="font-semibold text-[#111211] dark:text-[#F4F5F3]">
+            Standalone .apk File (Kotlin Source + Cloud Build)
+          </div>
+          <p className="text-xs leading-relaxed text-[#5E635C] dark:text-[#B4B9B2]">
+            Download the native Android project ZIP. It includes adaptive launcher icons, Android
+            VpnService code, and a GitHub Actions workflow to compile your .apk in the cloud or in
+            Android Studio.
+          </p>
+          <button
+            type="button"
+            onClick={onDownloadAndroidProject}
+            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-[#111211] px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-[#CCFF00] dark:text-[#111211]"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Download KR-Connect-Android.zip
+          </button>
+        </div>
+      </div>
+    </SheetWrapper>
+  );
+};

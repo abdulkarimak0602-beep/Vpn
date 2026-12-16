@@ -143,6 +143,90 @@ const THEMES_XML = `<resources>
 </resources>
 `;
 
+const IC_LAUNCHER_XML = `<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_launcher_background" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+</adaptive-icon>
+`;
+
+const IC_LAUNCHER_BACKGROUND_XML = `<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#131413"
+        android:pathData="M0,0h108v108h-108z" />
+</vector>
+`;
+
+const IC_LAUNCHER_FOREGROUND_XML = `<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <path
+        android:pathData="M22.5,22V42"
+        android:strokeWidth="4.4"
+        android:strokeColor="#CCFF00"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M33.5,22L24.5,32L34.5,42"
+        android:strokeWidth="4.4"
+        android:strokeColor="#CCFF00"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M41.5,25C44.3,27.9 45.4,32.1 44,36C42.6,39.9 39.2,42.6 35,43"
+        android:strokeWidth="3.6"
+        android:strokeColor="#CCFF00"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#CCFF00"
+        android:pathData="M41.5,19.5a2.5,2.5 0,1 0,0 5a2.5,2.5 0,1 0,0 -5z" />
+</vector>
+`;
+
+const GRADLE_WRAPPER_PROPERTIES = `distributionBase=GRADLE_USER_HOME
+distributionPath=wrapper/dists
+distributionUrl=https\\://services.gradle.org/distributions/gradle-8.9-bin.zip
+networkTimeout=10000
+validateDistributionUrl=true
+zipStoreBase=GRADLE_USER_HOME
+zipStorePath=wrapper/dists
+`;
+
+const GITHUB_BUILD_APK_YML = `name: Build KR Connect APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build Debug APK
+        run: gradle assembleDebug
+      - name: Upload KR Connect APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: KR-Connect-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+`;
+
 const THEME_KT = `package com.krconnect.vpn.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -943,6 +1027,13 @@ const README_MD = [
   '- System / Light / Dark theme support (`Theme.kt`)',
   '',
   '## How to Build the APK',
+  '',
+  '### Option 1: Build in the Cloud via GitHub Actions (No PC Required)',
+  '1. Create a new GitHub repository and upload the contents of this folder.',
+  '2. Open the **Actions** tab and run **Build KR Connect APK**.',
+  '3. Download the generated **KR-Connect-APK** (`app-debug.apk`) artifact directly to your Android phone and install it.',
+  '',
+  '### Option 2: Build Locally in Android Studio',
   '1. Extract this ZIP folder and open it in **Android Studio** (Ladybug or newer).',
   '2. Wait for Gradle sync to finish (Android SDK 35 + JDK 17).',
   '3. Go to **Build > Build Bundle(s) / APK(s) > Build APK(s)**.',
@@ -960,6 +1051,8 @@ export async function downloadAndroidStudioProjectZip(): Promise<void> {
   root.file('settings.gradle.kts', SETTINGS_GRADLE_KTS);
   root.file('build.gradle.kts', ROOT_BUILD_GRADLE_KTS);
   root.file('gradle.properties', GRADLE_PROPERTIES);
+  root.file('gradle/wrapper/gradle-wrapper.properties', GRADLE_WRAPPER_PROPERTIES);
+  root.file('.github/workflows/build-apk.yml', GITHUB_BUILD_APK_YML);
 
   const app = root.folder('app');
   if (!app) return;
@@ -971,6 +1064,10 @@ export async function downloadAndroidStudioProjectZip(): Promise<void> {
   main.file('AndroidManifest.xml', ANDROID_MANIFEST_XML);
   main.file('res/values/strings.xml', STRINGS_XML);
   main.file('res/values/themes.xml', THEMES_XML);
+  main.file('res/mipmap-anydpi-v26/ic_launcher.xml', IC_LAUNCHER_XML);
+  main.file('res/mipmap-anydpi-v26/ic_launcher_round.xml', IC_LAUNCHER_XML);
+  main.file('res/drawable/ic_launcher_background.xml', IC_LAUNCHER_BACKGROUND_XML);
+  main.file('res/drawable/ic_launcher_foreground.xml', IC_LAUNCHER_FOREGROUND_XML);
 
   const javaBase = main.folder('java/com/krconnect/vpn');
   if (!javaBase) return;

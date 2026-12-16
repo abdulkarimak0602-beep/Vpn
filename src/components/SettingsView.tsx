@@ -207,38 +207,43 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <Smartphone className="mt-0.5 h-5 w-5 shrink-0 text-[#5E635C] dark:text-[#9CA19A]" />
                 <div>
                   <div className="text-[16px] font-semibold text-[#111211] dark:text-[#F4F5F3]">
-                    KR Connect Android Studio Source
+                    KR Connect Android App & APK Source
                   </div>
                   <div className="mt-1 text-[13px] leading-relaxed text-[#5E635C] dark:text-[#9CA19A]">
-                    Download the native Kotlin & Jetpack Compose Android project with VpnService
-                    scaffolding to compile a signed APK in Android Studio.
+                    Install directly to your Android home screen, or download the native Kotlin &
+                    Jetpack Compose source with GitHub Actions cloud APK build support.
                   </div>
                 </div>
               </div>
+
+              {!isInstalled && (
+                <button
+                  type="button"
+                  onClick={onInstallPWA}
+                  className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-[#CCFF00] px-5 py-2.5 text-sm font-semibold text-[#111211] transition-all hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#CCFF00]"
+                >
+                  <Smartphone className="h-4 w-4" />
+                  {isIOS
+                    ? 'Install on iPhone Home Screen'
+                    : isInstallable
+                      ? 'Install App on Android Home Screen'
+                      : 'How to Install on Android'}
+                </button>
+              )}
 
               <button
                 type="button"
                 onClick={handleExportZip}
                 disabled={exportingZip}
-                className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-[#CCFF00] px-5 py-2.5 text-sm font-semibold text-[#111211] transition-all hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#CCFF00] disabled:opacity-60"
+                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-black/15 px-5 py-2 text-sm font-semibold text-[#111211] transition-colors hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#CCFF00] disabled:opacity-60 dark:border-white/15 dark:text-[#F4F5F3] dark:hover:bg-white/5"
               >
                 <Download className="h-4 w-4" />
                 {exportingZip
                   ? 'Packaging Android Project...'
                   : exportedOnce
                     ? 'Downloaded KR-Connect-Android.zip'
-                    : 'Download Android Studio Project (.zip)'}
+                    : 'Download Android APK Source (.zip)'}
               </button>
-
-              {!isInstalled && (isInstallable || isIOS) && (
-                <button
-                  type="button"
-                  onClick={onInstallPWA}
-                  className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-black/15 px-5 py-2 text-sm font-medium text-[#111211] transition-colors hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#CCFF00] dark:border-white/15 dark:text-[#F4F5F3] dark:hover:bg-white/5"
-                >
-                  {isIOS ? 'Install to iPhone Home Screen' : 'Install App on Android Home Screen'}
-                </button>
-              )}
             </div>
           </section>
         </div>
