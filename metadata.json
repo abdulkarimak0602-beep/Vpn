@@ -1,0 +1,6 @@
+{
+  "name": "KR Connect",
+  "description": "KR Connect — modern dark-first VPN interface with server directory, live session metrics, privacy controls, and Android Studio project export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
